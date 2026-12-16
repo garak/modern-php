@@ -1,0 +1,18 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "modern-php",
+  "description": "Version-aware PHP modernisation skill for Claude Code",
+  "owner": {
+    "name": "Massimiliano Arione",
+    "url": "https://github.com/garak"
+  },
+  "plugins": [
+    {
+      "name": "modern-php",
+      "source": "./",
+      "description": "Detects a project's PHP floor and ceiling and suggests or applies the modernisations and deprecation fixes valid for that range. PHP 7.x to 8.6.",
+      "category": "development",
+      "homepage": "https://github.com/garak/modern-php"
+    }
+  ]
+}

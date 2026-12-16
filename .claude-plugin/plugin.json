@@ -1,0 +1,13 @@
+{
+  "name": "modern-php",
+  "version": "1.1.0",
+  "description": "Version-aware PHP modernisation. Detects the PHP floor and ceiling a project must support (composer.json, platform, lock, Docker, CI) and suggests, or applies on request, the modernisations and deprecation fixes valid for that range. PHP 7.x to 8.6.",
+  "author": {
+    "name": "Massimiliano Arione",
+    "url": "https://github.com/garak"
+  },
+  "homepage": "https://github.com/garak/modern-php",
+  "repository": "https://github.com/garak/modern-php",
+  "license": "MIT",
+  "keywords": ["php", "modernisation", "refactoring", "deprecations", "rector", "composer", "php-upgrade"]
+}

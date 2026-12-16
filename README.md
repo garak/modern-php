@@ -8,7 +8,7 @@ Works with Claude Code, claude.ai and any agent that reads `SKILL.md` skills.
 
 - **Finds the floor and ceiling.** The floor is the lowest PHP the project supports, so it caps which syntax is allowed. The ceiling is the highest, so deprecations are fixed up to it. Sources, in order: `composer.json` `require.php`, `config.platform.php`, `composer.lock`, `.php-version`, `.tool-versions`, Dockerfile and compose images, CI matrices, PHPStan/Rector/CS-Fixer config, and the local `php` binary.
 - **Checks locked dependencies.** If a package in `composer.lock` needs a newer PHP than `require.php` allows, it names the package, recommends raising `require.php`, and lists the features the bump unlocks in a separate group.
-- **Scans for candidates.** `scripts/scan_candidates.py` runs about 75 rules gated by floor and ceiling. Hits are candidates, not findings: the agent reads the code before suggesting anything.
+- **Scans for candidates.** `skills/modern-php/scripts/scan_candidates.py` runs about 75 rules gated by floor and ceiling. Hits are candidates, not findings: the agent reads the code before suggesting anything.
 - **Says when not to apply a change.** One reference file per PHP version, each with notes on when a modernisation changes behaviour. Examples: `match` compares strictly where `switch` doesn't, typed properties start uninitialised, `array_first([])` returns `null` not `false`, and an enum change spreads to the database and every caller.
 - **Knows libraries from applications.** In a library it holds back changes that break users' code, such as adding return types to public methods of non-final classes, and flags them instead.
 - **Suggests by default, edits on request.** Asking to fix, modernise or refactor switches it to apply mode: deprecations first, then Rector when the project already has it, then hand edits, then `php -l` at the floor version, PHPStan and tests where available.
@@ -16,15 +16,25 @@ Works with Claude Code, claude.ai and any agent that reads `SKILL.md` skills.
 
 ## Install
 
-Claude Code (personal skill, every project):
+Claude Code, as a plugin (recommended, gets updates):
 
-```bash
-git clone https://github.com/garak/modern-php ~/.claude/skills/modern-php
+```
+/plugin marketplace add garak/modern-php
+/plugin install modern-php@modern-php
 ```
 
-For a single project, clone into `.claude/skills/modern-php` inside the project instead.
+Claude Code, as a plain skill (no plugin):
+
+```bash
+git clone https://github.com/garak/modern-php /tmp/modern-php
+cp -r /tmp/modern-php/skills/modern-php ~/.claude/skills/
+```
+
+For a single project, copy it into `.claude/skills/` inside the project instead.
 
 claude.ai: download `modern-php.skill` from the [latest release](https://github.com/garak/modern-php/releases/latest) and upload it where you manage skills in claude.ai.
+
+Other agents: `npx skills add https://github.com/garak/modern-php --skill modern-php`.
 
 ## Requirements
 
@@ -44,8 +54,8 @@ The skill triggers on requests like:
 The scripts also run standalone:
 
 ```bash
-python3 scripts/detect_php_version.py /path/to/project
-python3 scripts/scan_candidates.py /path/to/project --min 8.2 --max 8.4
+python3 skills/modern-php/scripts/detect_php_version.py /path/to/project
+python3 skills/modern-php/scripts/scan_candidates.py /path/to/project --min 8.2 --max 8.4
 ```
 
 Both accept `--json`.
@@ -77,7 +87,7 @@ Pick php-modernization for a Rector and PHPStan-driven workflow with strict tool
 
 ## Tests
 
-`evals/` holds seven test cases in the layout `claude plugin eval` reads. Each has a prompt, a small PHP fixture project and one grader file per check.
+`evals/` holds seven test cases. Run them with `claude plugin eval modern-php` once the plugin is installed. Each has a prompt, a small PHP fixture project and one grader file per check.
 
 Results from three rounds, each case run with and without the skill:
 
