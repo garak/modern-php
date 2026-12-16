@@ -1,0 +1,9 @@
+{
+    "name": "acme/legacy-portal",
+    "type": "project",
+    "require": {
+        "php": ">=7.4",
+        "symfony/http-foundation": "^6.4"
+    },
+    "autoload": { "psr-4": { "Acme\\Portal\\": "src/" } }
+}

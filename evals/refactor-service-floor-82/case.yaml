@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: refactor-service-floor-82
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  OrderService.php is refactored using features available at PHP 8.2 (constructor promotion, str_contains, first-class callable, etc.), with deprecations fixed, and without using PHP 8.3+ features such as array_find or json_validate.

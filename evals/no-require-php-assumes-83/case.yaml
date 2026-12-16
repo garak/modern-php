@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: no-require-php-assumes-83
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  ReportBuilder.php modernised for PHP 8.3, inferred from Dockerfile and CI because composer.json has no require.php; the assumption is stated and adding require.php is suggested.

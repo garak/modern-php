@@ -1,0 +1,8 @@
+{
+    "name": "acme/metrics",
+    "type": "project",
+    "require": {
+        "php": "^8.6"
+    },
+    "autoload": { "psr-4": { "Acme\\Metrics\\": "src/" } }
+}

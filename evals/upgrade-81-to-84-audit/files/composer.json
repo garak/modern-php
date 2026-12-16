@@ -1,0 +1,9 @@
+{
+    "name": "acme/crm",
+    "type": "project",
+    "require": {
+        "php": ">=8.1 <8.5",
+        "psr/log": "^3.0"
+    },
+    "autoload": { "psr-4": { "Acme\\Crm\\": "src/" } }
+}

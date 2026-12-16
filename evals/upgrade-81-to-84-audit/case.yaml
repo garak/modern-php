@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: upgrade-81-to-84-audit
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  A no-edit report listing every deprecation that fires on 8.1 to 8.4 across the codebase, prioritised, without presenting 8.5+ deprecations as 8.4 problems.

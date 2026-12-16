@@ -1,0 +1,9 @@
+{
+    "name": "acme/cache-lib",
+    "type": "library",
+    "description": "Tiny file cache",
+    "require": {
+        "php": "^7.4 || ^8.0"
+    },
+    "autoload": { "psr-4": { "Acme\\Cache\\": "src/" } }
+}

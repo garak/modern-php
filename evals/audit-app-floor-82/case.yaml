@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: audit-app-floor-82
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  A report (no code edits) that identifies PHP 8.2 as the floor from composer.json, lists deprecation fixes (implicit nullable params, ${} interpolation, utf8_decode, dynamic property createdAt) and modernisations valid at 8.2, and does not present 8.3+ features as usable now.

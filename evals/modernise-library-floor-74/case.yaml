@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: modernise-library-floor-74
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  FileCache.php is edited to use PHP 7.4-compatible modern syntax only (no PHP 8.0+ features), with deprecations fixed (implicit nullable, ${} interpolation, utf8_encode) and composer.json unchanged.

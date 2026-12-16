@@ -1,0 +1,8 @@
+{
+    "name": "acme/reports",
+    "type": "project",
+    "require": {
+        "ext-json": "*"
+    },
+    "autoload": { "psr-4": { "Acme\\Reports\\": "src/" } }
+}
