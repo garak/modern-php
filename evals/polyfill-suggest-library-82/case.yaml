@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: polyfill-suggest-library-82
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  A report with no edits. Floor 8.2, library. array_find/array_any (8.4) and clamp() (8.6) are offered only as available with symfony/polyfill-php84 / polyfill-php86, presented as a dependency decision for a library. 8.4+ syntax (property hooks, asymmetric visibility) is not offered as usable via a polyfill.

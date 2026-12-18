@@ -13,6 +13,10 @@ Reads, in order of authority:
 
 Prints the effective floor (newest syntax allowed) and ceiling (newest runtime
 whose deprecations matter), plus every source found and the QA tools present.
+Also lists symfony/polyfill-phpXY packages (composer.json require or lock):
+their versions widen the API level (functions/classes, never syntax) and
+feed the scanner's --polyfills flag. Polyfills at or below the floor are
+flagged as redundant.
 """
 import json
 import os
@@ -195,6 +199,19 @@ def main():
         if floor and dep_floor[0] > floor:
             warnings.append(f"Locked dependency {dep_floor[1]} needs PHP >= {fmt(dep_floor[0])}, above require.php floor {fmt(floor)}. The app cannot actually run below {fmt(dep_floor[0])}; consider raising require.php (ask first).")
 
+    # symfony/polyfill-phpXY backports functions/classes (never syntax) of PHP X.Y.
+    polyfills = {}
+    poly_re = re.compile(r"^symfony/polyfill-php(\d)(\d)$")
+    for name in (composer.get("require") or {}):
+        m = poly_re.match(name)
+        if m:
+            polyfills[name] = {"package": name, "version": f"{m.group(1)}.{m.group(2)}", "direct": True}
+    for p in (lock.get("packages") or []):
+        m = poly_re.match(p.get("name") or "")
+        if m and p["name"] not in polyfills:
+            polyfills[p["name"]] = {"package": p["name"], "version": f"{m.group(1)}.{m.group(2)}", "direct": False}
+    polyfills = sorted(polyfills.values(), key=lambda x: vt(x["version"]))
+
     for fn in (".php-version",):
         p = os.path.join(root, fn)
         if os.path.exists(p):
@@ -282,6 +299,9 @@ def main():
         confidence = "low"
 
     effective_ceiling = ceiling or LATEST
+    for pf in polyfills:
+        pf["redundant"] = bool(floor and vt(pf["version"]) <= floor)
+    useful = [pf["version"] for pf in polyfills if not pf["redundant"]]
     result = {
         "root": root,
         "package_type": pkg_type,
@@ -293,6 +313,8 @@ def main():
         "confidence": confidence,
         "sources": sources,
         "tools": tools,
+        "polyfills": polyfills,
+        "api_polyfilled_versions": useful,
         "warnings": warnings,
     }
     if as_json:
@@ -307,6 +329,16 @@ def main():
         extra = f" -> min {s['min']}" if s.get("min") else ""
         print(f"  - {s['source']}: {s['value']}{extra}")
     print("Tools:", ", ".join(f"{k}{'' if v['installed'] else ' (declared, not installed)'}" for k, v in tools.items()) or "none")
+    if polyfills:
+        print("Polyfills (functions/classes only, never syntax):")
+        for pf in polyfills:
+            how = "required directly" if pf["direct"] else "transitive only (can vanish when the parent dependency drops it)"
+            note = f"  REDUNDANT: floor is already {fmt(floor)}" if pf["redundant"] else ""
+            print(f"  - {pf['package']} -> PHP {pf['version']} APIs, {how}{note}")
+    else:
+        print("Polyfills: none")
+    if useful:
+        print(f"Scanner flag: --polyfills {','.join(useful)}")
     for w in warnings:
         print("WARNING:", w)
 

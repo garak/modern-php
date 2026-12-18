@@ -1,0 +1,13 @@
+{
+    "name": "acme/inventory",
+    "description": "Stock level helpers",
+    "license": "MIT",
+    "require": {
+        "php": "^8.2"
+    },
+    "autoload": {
+        "psr-4": {
+            "Acme\\Inventory\\": "src/"
+        }
+    }
+}

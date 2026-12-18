@@ -8,6 +8,7 @@ Works with Claude Code, claude.ai and any agent that reads `SKILL.md` skills.
 
 - **Finds the floor and ceiling.** The floor is the lowest PHP the project supports, so it caps which syntax is allowed. The ceiling is the highest, so deprecations are fixed up to it. Sources, in order: `composer.json` `require.php`, `config.platform.php`, `composer.lock`, `.php-version`, `.tool-versions`, Dockerfile and compose images, CI matrices, PHPStan/Rector/CS-Fixer config, and the local `php` binary.
 - **Checks locked dependencies.** If a package in `composer.lock` needs a newer PHP than `require.php` allows, it names the package, recommends raising `require.php`, and lists the features the bump unlocks in a separate group.
+- **Counts Symfony polyfills.** `symfony/polyfill-phpXY` backports functions and classes, never syntax. With `polyfill-php86` installed, an 8.5 project gets `clamp()` suggestions, but not partial application. Polyfillable APIs without an installed package are offered as a dependency decision. Polyfills at or below the floor are flagged as redundant.
 - **Scans for candidates.** `skills/modern-php/scripts/scan_candidates.py` runs about 75 rules gated by floor and ceiling. Hits are candidates, not findings: the agent reads the code before suggesting anything.
 - **Says when not to apply a change.** One reference file per PHP version, each with notes on when a modernisation changes behaviour. Examples: `match` compares strictly where `switch` doesn't, typed properties start uninitialised, `array_first([])` returns `null` not `false`, and an enum change spreads to the database and every caller.
 - **Knows libraries from applications.** In a library it holds back changes that break users' code, such as adding return types to public methods of non-final classes, and flags them instead.
@@ -73,6 +74,7 @@ Other PHP skills overlap with this one. Checked in December 2026 against each pr
 | Dependency PHP requirements from `composer.lock` | Yes | No (platform overrides only) | No | Not documented | No |
 | Docker, CI, `.php-version` fallback | Yes | No | No | Reads project CI and Docker wrappers for commands | No |
 | PHP versions | 7.x to 8.6 | 8.2 to 8.5 | 8.0 to 8.6 | 8.1 to 8.5 | Whatever PhpStorm inspections cover |
+| Symfony polyfills (APIs above the floor) | Yes, installed or suggested | Not documented | Not documented | Not documented | Not documented |
 | Code scanner | Regex script, about 75 rules | No (optional PHPCompatibility adapter) | No | Yes, Python verification scripts | PhpStorm inspections |
 | Per-pattern "when not to apply" notes | Yes | Some rules | No | Guardrails (Doctrine readonly, blanket final) | No |
 | Library vs application (BC) | Yes | Not documented | No | Not documented | No |
@@ -87,17 +89,18 @@ Pick php-modernization for a Rector and PHPStan-driven workflow with strict tool
 
 ## Tests
 
-`evals/` holds seven test cases. Run them with `claude plugin eval modern-php` once the plugin is installed. Each has a prompt, a small PHP fixture project and one grader file per check.
+`evals/` holds nine test cases. Run them with `claude plugin eval modern-php` once the plugin is installed. Each has a prompt, a small PHP fixture project and one grader file per check.
 
-Results from three rounds, each case run with and without the skill:
+Results from four rounds, each case run with and without the skill:
 
 | Round | Model and setup | With skill | Without |
 |---|---|---|---|
 | 1 | Opus, PHP and Docker available | 24/24 | 23/24 |
 | 2 | Opus, PHP and Docker available | 27/27 | 27/27 |
 | 3 | Sonnet, no PHP or Docker | 30/30 | 26/30 |
+| 4 | Sonnet, no PHP or Docker, polyfill cases | 14/14 | 10/14 |
 
-The misses without the skill: BC-breaking types added to a library (rounds 1 and 3), `composer.json` edited without asking (round 3), and PHP 8.6 partial application not used (round 3). Where the model can run PHP in Docker it finds most things on its own, and the skill mostly adds consistent reports. The skill costs 15% to 40% more tokens per run.
+The misses without the skill: BC-breaking types added to a library (rounds 1 and 3), `composer.json` edited without asking (round 3), PHP 8.6 partial application not used (round 3), and `clamp()` skipped despite `polyfill-php86` being installed, plus no word on what a polyfill costs a library's users (round 4). Where the model can run PHP in Docker it finds most things on its own, and the skill mostly adds consistent reports. The skill costs 15% to 40% more tokens per run.
 
 ## PHP 8.6
 

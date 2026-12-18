@@ -1,7 +1,7 @@
 ---
 name: modern-php
 description: |
-  Version-aware modern PHP guidance. Detects the PHP version a project must support (composer.json require.php, platform, lock, Docker, CI) and suggests, or applies on request, the modernisations and deprecation fixes valid for that range (PHP 7.x to 8.6): constructor promotion, readonly, enums, match, first-class callables, array_find, property hooks, pipe operator, partial application, implicit-nullable and dynamic-property fixes, and more.
+  Version-aware modern PHP guidance. Detects the PHP version a project must support (composer.json require.php, platform, lock, Docker, CI) and suggests, or applies on request, the modernisations and deprecation fixes valid for that range or its Symfony polyfills (PHP 7.x to 8.6): constructor promotion, readonly, enums, match, first-class callables, array_find, property hooks, pipe operator, partial application, implicit-nullable and dynamic-property fixes, and more.
   Use it whenever the user asks to modernise, refactor, clean up, upgrade or review PHP code, asks which PHP features they can use, wants to fix deprecations before a PHP runtime upgrade, mentions Rector PHP sets or a php version bump in composer.json, or asks for a legacy PHP audit. Also use it before writing substantial new PHP code in an existing project, to check which syntax the floor allows.
   Not for framework major upgrades (Symfony/Laravel/Doctrine) unless about PHP language features, php.ini/FPM setup, or non-PHP code.
 ---
@@ -20,6 +20,12 @@ Two numbers drive everything:
 
 Features go up to the floor. Deprecation fixes go up to the ceiling. Using a feature
 above the floor is the one mistake this skill exists to prevent.
+
+One exception: **polyfills**. A `symfony/polyfill-phpXY` package backports X.Y's
+*functions and classes* (`array_find`, `clamp()`, `json_validate`) to older runtimes.
+It never backports syntax (pipe, property hooks, partial application, readonly
+defaults). So APIs can go up to the highest installed polyfill. Syntax stays at the
+floor. See `references/polyfills.md` for what each package covers.
 
 ## Step 1: Detect the version range
 
@@ -45,6 +51,11 @@ phpstan/rector/cs-fixer config), the QA tools installed, and warnings.
   declared and the real floor in their own "available once require.php is raised"
   group. That bump is cheap and safe for an application; for a library it drops
   support for users, so present it as a decision.
+- Polyfills: the script lists every `symfony/polyfill-phpXY` in `require` or the lock,
+  and prints a `--polyfills` flag for the scanner. A polyfill that is only transitive
+  (pulled in by another package) can disappear on the next `composer update`: if code
+  starts relying on it, suggest requiring it directly. Polyfills at or below the floor
+  are marked redundant: suggest removing them (one line in "Optional / cleanup").
 - Package type matters: for a **library**, public API changes (enums replacing
   constants, readonly, renamed params, getters -> properties) are BC breaks. Flag
   them as such. For an **application**, they're internal refactors.
@@ -65,8 +76,15 @@ a product decision: suggest it, with what it would unlock, and let the user deci
 ## Step 3: Scan for candidates
 
 ```sh
-python3 <skill-dir>/scripts/scan_candidates.py <paths...> --min <floor> --max <ceiling>
+python3 <skill-dir>/scripts/scan_candidates.py <paths...> --min <floor> --max <ceiling> \
+    [--polyfills <versions from step 1>] --suggest-polyfills
 ```
+
+`--polyfills` lifts the rules whose API an installed polyfill provides
+(`[via polyfill: ...]`). `--suggest-polyfills` also shows polyfillable rules whose
+package isn't installed (`[needs polyfill: ...]`). Those go in "Available with a
+polyfill", never in the plain suggestions: adding a dependency is the user's call.
+Skip `--suggest-polyfills` in writing-new-code mode.
 
 Options: `--only feature|deprecation`, `--rules id,id`, `--limit N` (hits shown per
 rule, default 15), `--json`. Vendor, cache and build dirs are skipped.
@@ -100,6 +118,7 @@ and only those:
 | `references/php-8.4.md` | property hooks, asymmetric visibility, array_find, implicit nullable |
 | `references/php-8.5.md` | pipe, clone with, array_first/last, NoDiscard, new deprecations |
 | `references/php-8.6.md` | partial application, readonly defaults, clamp, Time\Duration, session default changes |
+| `references/polyfills.md` | what each symfony/polyfill-phpXY provides, attribute-only stubs, when adding one is worth it |
 
 Each reference has a keep/drop rubric. Apply it to every candidate. The common traps:
 `match` is strict where `switch` was loose. Typed props start uninitialised, not null.
@@ -132,6 +151,10 @@ Floor 8.2 (composer.json `^8.2`), ceiling 8.5. Application.
 ## Needs a decision
 - **Order status constants -> backed enum** (8.1): touches persistence and every caller.
 
+## Available with a polyfill
+- Installed `symfony/polyfill-php84`: `array_find` in `findByReference` (8.4 API, runs on 8.2). Safe.
+- Not installed: `clamp()` in `Pager::page` (2 sites) needs `symfony/polyfill-php86`. Small runtime dependency; for a library every user gets it too.
+
 ## If you raise the floor to 8.3 / 8.4
 One or two lines on what it would unlock in *this* code (e.g. json_validate in `Text::isValidJson`, array_find in `findByReference`). Skip if nothing meaningful.
 ```
@@ -161,10 +184,15 @@ BC break). Then say what you'd do next, and offer to apply.
      exclude rules with `->withSkip([...])` rather than applying everything.
    - If Rector isn't installed, edit by hand. For a large codebase, mention that
      `composer require --dev rector/rector` would help. Don't add it without asking.
-3. **Hand edits:** one rule at a time, one class at a time, matching the project's
+3. **Polyfilled APIs:** use them only if the polyfill is already required directly, or
+   the user agreed to add it (`composer require symfony/polyfill-phpXY`). Rector's PHP
+   sets won't do these above the floor: edit by hand. `php -l` at the floor can't catch
+   a missing polyfill (function calls always parse), so run the tests or call the code
+   on the floor runtime.
+4. **Hand edits:** one rule at a time, one class at a time, matching the project's
    existing style (static closures, trailing commas, `final`, attribute placement).
    Keep docblocks that carry more than the native type (`list<Foo>`, `non-empty-string`).
-4. **Verify.** Use what's available, cheapest first:
+5. **Verify.** Use what's available, cheapest first:
    - `php -l` on changed files, at the floor version if possible (e.g.
      `docker run --rm -v "$PWD":/app -w /app php:<floor>-cli php -l <file>`): this
      catches features above the floor.
@@ -172,7 +200,7 @@ BC break). Then say what you'd do next, and offer to apply.
    - The test suite (`vendor/bin/phpunit`, `vendor/bin/pest`), at least for touched classes.
    - If the PhpStorm MCP is connected, `get_file_problems` on changed files.
    - If nothing can run (no PHP, no Docker), say so plainly in the summary.
-5. **Summarise** what changed by rule, what you skipped and why (failed rubric, BC
+6. **Summarise** what changed by rule, what you skipped and why (failed rubric, BC
    break in a library, needs a decision), and what verification ran.
 
 Don't touch `vendor/`, generated code (Doctrine proxies, compiled containers), or

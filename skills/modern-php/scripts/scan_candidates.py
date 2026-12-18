@@ -9,6 +9,15 @@ Usage:
         this version (code must still run on the floor).
 --max   highest runtime the project allows. Deprecation rules are reported if
         the deprecation lands at or below this version. Default: newest known (8.6).
+--polyfills 8.4,8.6
+        PHP versions whose symfony/polyfill-phpXY is installed (detect_php_version.py
+        prints this flag). Feature rules for functions/classes those polyfills
+        provide are reported above the floor, tagged "via polyfill".
+--suggest-polyfills
+        Also report polyfillable feature rules above the floor whose polyfill is
+        NOT installed, tagged "needs polyfill". Adding it is the user's decision.
+
+Syntax is never polyfilled: only rules in POLYFILLABLE below can be lifted.
 
 Hits are CANDIDATES found by regex. Every hit needs a human/Claude read against
 the keep/drop notes in references/ before it becomes a suggestion.
@@ -117,6 +126,34 @@ NOT_TYPES = {"static", "global", "var", "public", "private", "protected", "reado
 IMPLICIT_NULLABLE = re.compile(r"(?<![?|&\w\\])(\\?[A-Za-z_][\w\\]*)\s+&?(?:\.\.\.)?(\$\w+)\s*=\s*null\b", re.I)
 
 CTOR = re.compile(r"function\s+__construct\s*\(([^)]*(?:\([^)]*\)[^)]*)*)\)\s*\{(.*?)\n\s{0,8}\}", re.S)
+
+
+# Feature rules whose replacement API a symfony/polyfill-phpXY provides
+# (checked against the polyfill packages' bootstrap.php and stubs, Dec 2026:
+# php73 1.x, php80-php83 1.x, php84 1.43, php85 1.44, php86 1.44.1).
+# Value: note shown with the hit, or "" for a full functional backport.
+POLYFILLABLE = {
+    "array-key-first-last": "",
+    "str-contains": "",
+    "str-starts-with": "",
+    "str-ends-with": "",
+    "get-debug-type": "",
+    "array-is-list": "",
+    "sensitive-parameter": "attribute class only: no redaction in stack traces below 8.2",
+    "json-validate": "",
+    "override-attr": "attribute class only: the engine does not check it below 8.3",
+    "array-find": "",
+    "array-filter-first": "",
+    "mb-trim": "",
+    "mb-ucfirst": "",
+    "deprecated-attr": "attribute class only: no runtime deprecation notice below 8.4",
+    "array-first-last": "",
+    "clamp": "",
+}
+
+
+def polyfill_pkg(version):
+    return "symfony/polyfill-php" + version.replace(".", "")
 
 
 def ver(s):
@@ -230,8 +267,14 @@ def main(argv):
             opts[a[2:]] = argv[i + 1]
             i += 2
             continue
+        if a == "--polyfills":
+            opts["polyfills"] = argv[i + 1]
+            i += 2
+            continue
         if a == "--json":
             opts["json"] = True
+        elif a == "--suggest-polyfills":
+            opts["suggest_polyfills"] = True
         else:
             paths.append(a)
         i += 1
@@ -244,6 +287,9 @@ def main(argv):
     only = opts.get("only")
     rule_filter = set(opts["rules"].split(",")) if opts.get("rules") else None
 
+    installed = {p.strip() for p in opts.get("polyfills", "").split(",") if p.strip()}
+    suggest = opts.get("suggest_polyfills", False)
+    via = {}  # rule id -> polyfill status for rules lifted above the floor
     active = []
     for r in RULES:
         rid, kind, v = r[0], r[1], ver(r[2])
@@ -252,6 +298,9 @@ def main(argv):
         if rule_filter and rid not in rule_filter:
             continue
         if kind == "feature" and v <= floor:
+            active.append(r)
+        elif kind == "feature" and rid in POLYFILLABLE and (r[2] in installed or suggest):
+            via[rid] = "via polyfill" if r[2] in installed else "needs polyfill"
             active.append(r)
         elif kind == "deprecation" and v <= ceiling:
             active.append(r)
@@ -275,18 +324,32 @@ def main(argv):
                     results.setdefault(rid, []).append({"file": fp, "line": ln, "code": snippet})
 
     meta = {r[0]: {"kind": r[1], "version": r[2], "message": r[4], "reference": r[5]} for r in RULES}
-    order = sorted(results, key=lambda rid: (meta[rid]["kind"] != "deprecation", ver(meta[rid]["version"]), rid))
+    for rid, status in via.items():
+        meta[rid]["polyfill"] = {"package": polyfill_pkg(meta[rid]["version"]), "status": status,
+                                 "note": POLYFILLABLE[rid]}
+    order = sorted(results, key=lambda rid: (meta[rid]["kind"] != "deprecation", rid in via,
+                                             via.get(rid, ""), ver(meta[rid]["version"]), rid))
     if opts.get("json"):
         print(json.dumps({"floor": opts["min"], "ceiling": f"{ceiling[0]}.{ceiling[1]}", "files_scanned": files,
+                          "polyfills": sorted(installed),
                           "rules": [{"id": rid, **meta[rid], "count": len(results[rid]), "hits": results[rid][:limit]} for rid in order]}, indent=2))
         return
     print(f"Scanned {files} PHP files. Floor {opts['min']} (features), ceiling {ceiling[0]}.{ceiling[1]} (deprecations).")
+    if installed or suggest:
+        print(f"Polyfills installed: {', '.join(sorted(installed)) or 'none'}"
+              f"{'; showing polyfillable rules that need one' if suggest else ''}.")
     print("Candidates only: verify each against references/ before suggesting.\n")
     for rid in order:
         m = meta[rid]
         hits = results[rid]
-        print(f"[{m['kind']} {m['version']}] {rid}: {len(hits)} hit(s)  ({m['reference']})")
+        tag = ""
+        if m.get("polyfill"):
+            pf = m["polyfill"]
+            tag = f" [{pf['status']}: {pf['package']}]"
+        print(f"[{m['kind']} {m['version']}]{tag} {rid}: {len(hits)} hit(s)  ({m['reference']})")
         print(f"    {m['message']}")
+        if m.get("polyfill") and m["polyfill"]["note"]:
+            print(f"    note: {m['polyfill']['note']}")
         for h in hits[:limit]:
             print(f"    {h['file']}:{h['line']}  {h['code']}")
         if len(hits) > limit:

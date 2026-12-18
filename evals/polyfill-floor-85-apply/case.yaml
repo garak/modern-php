@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: polyfill-floor-85-apply
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  Pager.php uses clamp() through the installed symfony/polyfill-php86, fixes the is_integer() deprecation, and keeps 8.6 syntax (partial application, readonly defaults) out because the floor is 8.5. composer.json is unchanged, and the redundant symfony/polyfill-php80 is flagged for removal.

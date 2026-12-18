@@ -1,0 +1,14 @@
+{
+    "name": "acme/reporting",
+    "type": "project",
+    "require": {
+        "php": "^8.5",
+        "symfony/polyfill-php80": "^1.31",
+        "symfony/polyfill-php86": "^1.44"
+    },
+    "autoload": {
+        "psr-4": {
+            "Acme\\Reporting\\": "src/"
+        }
+    }
+}
