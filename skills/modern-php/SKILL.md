@@ -34,23 +34,29 @@ python3 <skill-dir>/scripts/detect_php_version.py <project-root>
 ```
 
 It prints floor, ceiling, every source it found (composer.json, config.platform,
-composer.lock and dependency floors, .php-version, Dockerfiles, CI matrices,
-phpstan/rector/cs-fixer config), the QA tools installed, and warnings.
+composer.lock and dependency floors, .php-version, .tool-versions, Dockerfiles and
+compose files, CI configs, DDEV/Lando/Platform.sh, phpstan/rector/cs-fixer config),
+the QA tools installed, and warnings.
 
 - Confidence `high` (a `require.php` exists): use the floor as is.
 - Confidence `low` (no `require.php`): if deploy sources (Dockerfile, CI matrix,
   `.php-version`, `config.platform.php`) agree on one version, proceed with it as the
   assumed floor. Say so up front ("no require.php; assuming 8.3 from Dockerfile and
-  CI"), and suggest adding `"php": "^8.3"` to composer.json. If they disagree, or the
-  only source is the local `php` binary, ask which version to target before suggesting
-  anything version-specific. The local binary is the developer's machine, not the
-  deploy target.
+  CI"), and suggest adding `"php": "^8.3"` to composer.json. If they disagree (the
+  script warns, and the floor it prints is then only provisional), or the only source
+  is the local `php` binary or a dependency floor from the lock, ask which version to
+  target before suggesting anything version-specific. The local binary is the
+  developer's machine, not the deploy target.
 - A locked dependency needing a newer PHP than `require.php` allows (warning from the
-  script): the app can't actually run below that version. Report the conflict with the
-  package name, recommend raising `require.php` to match, and keep features between the
-  declared and the real floor in their own "available once require.php is raised"
-  group. That bump is cheap and safe for an application; for a library it drops
-  support for users, so present it as a decision.
+  script). For an **application** the lock is what gets deployed, so the app can't
+  actually run below that version. Report the conflict with the package name,
+  recommend raising `require.php` to match, and keep features between the declared and
+  the real floor in their own "available once require.php is raised" group. That bump
+  is cheap and safe. For a **library** the lock only records what was resolved on the
+  maintainer's machine, and users resolve their own versions. It is a conflict only if
+  no release allowed by the library's own constraint still runs on the floor: check
+  that before reporting one. Raising the floor drops support for users, so present it
+  as a decision.
 - Polyfills: the script lists every `symfony/polyfill-phpXY` in `require` or the lock,
   and prints a `--polyfills` flag for the scanner. A polyfill that is only transitive
   (pulled in by another package) can disappear on the next `composer update`: if code
@@ -87,12 +93,19 @@ polyfill", never in the plain suggestions: adding a dependency is the user's cal
 Skip `--suggest-polyfills` in writing-new-code mode.
 
 Options: `--only feature|deprecation`, `--rules id,id`, `--limit N` (hits shown per
-rule, default 15), `--json`. Vendor, cache and build dirs are skipped.
+rule, default 15), `--json`. `vendor/`, `node_modules/` and dot dirs are skipped. So
+are `var`, `cache`, `storage`, `bootstrap`, `generated`, `build` and `tmp`, and the
+output lists the ones it met ("Skipped dirs"). If one holds project code (Laravel's
+`bootstrap/`, a legacy `cache/` module), pass it as a path to scan it.
 
 The scanner is regex-based and deliberately loose. Every hit is a candidate, not a
-finding. It also can't see patterns that need type information (where `#[\Override]`
-belongs, which props are never written after construction, null flowing into
-internal functions). Read the code for those.
+finding. It masks comments, string contents and inline HTML before matching, so
+commented-out code and SQL or JS in strings and templates don't produce hits. The
+dynamic-property rule only knows the file it reads: when the class has a parent or
+trait defined elsewhere, the hit says so, and the property may be declared there. It
+also can't see patterns that need type information (where `#[\Override]` belongs,
+which props are never written after construction, null flowing into internal
+functions). Read the code for those.
 
 **Optional type-aware tools.** If the project or environment has PHPStan, Psalm, a PHP
 language server (Intelephense, Phpactor) or the PhpStorm MCP, use them to confirm the

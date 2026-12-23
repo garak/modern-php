@@ -6,10 +6,10 @@ Works with Claude Code, claude.ai and any agent that reads `SKILL.md` skills.
 
 ## What it does
 
-- **Finds the floor and ceiling.** The floor is the lowest PHP the project supports, so it caps which syntax is allowed. The ceiling is the highest, so deprecations are fixed up to it. Sources, in order: `composer.json` `require.php`, `config.platform.php`, `composer.lock`, `.php-version`, `.tool-versions`, Dockerfile and compose images, CI matrices, PHPStan/Rector/CS-Fixer config, and the local `php` binary.
-- **Checks locked dependencies.** If a package in `composer.lock` needs a newer PHP than `require.php` allows, it names the package, recommends raising `require.php`, and lists the features the bump unlocks in a separate group.
+- **Finds the floor and ceiling.** The floor is the lowest PHP the project supports, so it caps which syntax is allowed. The ceiling is the highest, so deprecations are fixed up to it. Sources, in order: `composer.json` `require.php`, `config.platform.php`, `composer.lock`, `.php-version`, `.tool-versions`, Dockerfile and compose images, CI configs (GitHub, GitLab and others), DDEV, Lando and Platform.sh config, PHPStan/Rector/CS-Fixer config, and the local `php` binary. Without `require.php` the floor is `config.platform.php`, or else the lowest version the environment files name, with a warning when they disagree.
+- **Checks locked dependencies.** If a package in `composer.lock` needs a newer PHP than `require.php` allows, it names the package. For an application it recommends raising `require.php` and lists the features the bump unlocks in a separate group. For a library the lock only shows what was resolved locally, so it is something to verify, not a conflict.
 - **Counts Symfony polyfills.** `symfony/polyfill-phpXY` backports functions and classes, never syntax. With `polyfill-php86` installed, an 8.5 project gets `clamp()` suggestions, but not partial application. Polyfillable APIs without an installed package are offered as a dependency decision. Polyfills at or below the floor are flagged as redundant.
-- **Scans for candidates.** `skills/modern-php/scripts/scan_candidates.py` runs about 75 rules gated by floor and ceiling. Hits are candidates, not findings: the agent reads the code before suggesting anything.
+- **Scans for candidates.** `skills/modern-php/scripts/scan_candidates.py` runs about 75 rules gated by floor and ceiling, with comments, strings and inline HTML masked out. Hits are candidates, not findings: the agent reads the code before suggesting anything.
 - **Says when not to apply a change.** One reference file per PHP version, each with notes on when a modernisation changes behaviour. Examples: `match` compares strictly where `switch` doesn't, typed properties start uninitialised, `array_first([])` returns `null` not `false`, and an enum change spreads to the database and every caller.
 - **Knows libraries from applications.** In a library it holds back changes that break users' code, such as adding return types to public methods of non-final classes, and flags them instead.
 - **Suggests by default, edits on request.** Asking to fix, modernise or refactor switches it to apply mode: deprecations first, then Rector when the project already has it, then hand edits, then `php -l` at the floor version, PHPStan and tests where available.
@@ -89,7 +89,15 @@ Pick php-modernization for a Rector and PHPStan-driven workflow with strict tool
 
 ## Tests
 
-`evals/` holds nine test cases. Run them with `claude plugin eval modern-php` once the plugin is installed. Each has a prompt, a small PHP fixture project and one grader file per check.
+`tests/` holds unit tests for the two scripts. They need Python 3 only:
+
+```bash
+python3 -m unittest
+```
+
+The Composer constraint table was checked against Composer's own `Composer\Semver`. The expected lines in `tests/test_scan_php_parity.py` are what PHP 7.4, 8.4 and 8.6 report for the same snippets.
+
+`evals/` holds nine test cases for the skill as a whole. Run them with `claude plugin eval modern-php` once the plugin is installed. Each has a prompt, a small PHP fixture project and one grader file per check.
 
 Results from four rounds, each case run with and without the skill:
 
